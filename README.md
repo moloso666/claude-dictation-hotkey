@@ -45,6 +45,7 @@ cd.useF5 = true                                        -- F5 / dictation key (de
 cd:bindHotkeys({ toggle = { { "ctrl", "alt" }, "d" } }) -- extra chord hotkey (optional)
 cd.language = "zh"                                     -- force alert language; default follows macOS
 cd.logFile = nil                                       -- disable the log file
+cd.showKeyPress = true                                 -- demo mode: show "🎙 F5" on screen when pressed
 -- cd.f5KeyCodes = { [97] = true }                     -- use another single key instead (97 = F6)
 
 cd:start()
@@ -57,8 +58,13 @@ cd:start()
 | `bindHotkeys{toggle=…}` | none | An additional chord hotkey, active only in Claude. |
 | `language` | `nil` (follow macOS) | Alert language. By default it follows the first language in System Settings → General → Language & Region: Chinese shows Chinese alerts, anything else English. Set `"en"` or `"zh"` to force one. |
 | `targets` | see source | Which controls start / stop dictation (role + label). Edit if Claude renames them. |
+| `showKeyPress` | `false` | Demo mode: flashes the key ("🎙 F5") over Claude's prompt box on every press, so screen recordings show what was pressed. |
 | `logFile` | `~/.hammerspoon/claude_dictation.log` | Log path, or `nil`. |
 | `verifyDelay` | `1.5` | Seconds before checking that the microphone actually toggled. |
+
+## Recording a demo
+
+Turn on `spoon.ClaudeDictation.showKeyPress = true` and reload. Each press flashes a small "🎙 F5" badge just above Claude's prompt box for about a second, so it lands inside a ⌘⇧5 "Record Selected Portion" capture of the Claude window. Turn it off again afterwards.
 
 ## How it works
 
@@ -124,6 +130,8 @@ Claude 自带听写（输入框里的麦克风），但没有快捷键。这个 
 安装：按上面 Install 1–5 步做。提示语言默认跟随系统（系统设置 → 通用 → 语言与地区里排第一的语言）：中文显示中文提示，其他显示英文。想固定中文，在 `:start()` 前加 `spoon.ClaudeDictation.language = "zh"`。
 
 Claude 回复时麦克风会被 Stop 按钮替换，这时按键只会提示「麦克风按钮暂时隐藏」。
+
+**录 demo**：在 `:start()` 前加 `spoon.ClaudeDictation.showKeyPress = true` 打开演示模式，每次按键会在输入框上方闪一下「🎙 F5」，录屏时观众能看到按了什么。录完改回 `false`。
 
 **Claude 更新后**：不用重新配置，Hammerspoon 和权限都不受影响。
 - 大多数更新不动输入框，照常能用。

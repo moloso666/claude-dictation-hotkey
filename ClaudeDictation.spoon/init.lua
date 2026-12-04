@@ -20,7 +20,7 @@ local obj = {}
 obj.__index = obj
 
 obj.name = "ClaudeDictation"
-obj.version = "0.2.0"
+obj.version = "0.3.0"
 obj.author = "Yue L"
 obj.homepage = "https://github.com/moloso666/claude-dictation-hotkey"
 obj.license = "MIT - https://opensource.org/licenses/MIT"
@@ -83,6 +83,13 @@ obj.logFile = os.getenv("HOME") .. "/.hammerspoon/claude_dictation.log"
 --- Seconds to wait before checking that the microphone actually toggled
 --- (it normally flips in ~0.3 s).
 obj.verifyDelay = 1.5
+
+--- ClaudeDictation.showKeyPress
+--- Variable
+--- Demo mode. If true, every press flashes the key (e.g. "🎙 F5") over the
+--- Claude window, so viewers of a screen recording can see what was pressed.
+--- Off by default.
+obj.showKeyPress = false
 
 local MESSAGES = {
   en = {
@@ -294,6 +301,33 @@ local function whenModifiersReleased(fn)
   end)
 end
 
+local MOD_SYMBOLS = { ctrl = "⌃", control = "⌃", alt = "⌥", option = "⌥", cmd = "⌘", command = "⌘", shift = "⇧", fn = "fn " }
+
+-- Demo mode: a key badge near the bottom of the Claude window (over the prompt
+-- box), so it lands inside a "record selected portion" capture of that window.
+function obj:_flashKey(text)
+  if not self.showKeyPress then return end
+  local win = hs.window.focusedWindow()
+  local f = (win and win:application() and win:application():bundleID() == self.bundleID) and win:frame()
+    or hs.screen.mainScreen():frame()
+  local w, h = 190, 64
+  local c = hs.canvas.new({ x = f.x + (f.w - w) / 2, y = f.y + f.h - h - 150, w = w, h = h })
+  c:appendElements(
+    { type = "rectangle", action = "fill", roundedRectRadii = { xRadius = 16, yRadius = 16 },
+      fillColor = { white = 0.08, alpha = 0.85 } },
+    { type = "text", text = text, textSize = 30, textColor = { white = 1 },
+      textAlignment = "center", frame = { x = 0, y = 11, w = w, h = h } }
+  )
+  c:level(hs.canvas.windowLevels.overlay):show()
+  self:_log(string.format("demo badge %q at %d,%d", text, c:frame().x, c:frame().y))
+  if self._badge then self._badge:delete() end
+  self._badge = c
+  hs.timer.doAfter(0.9, function()
+    c:hide(0.25)
+    hs.timer.doAfter(0.3, function() c:delete(); if self._badge == c then self._badge = nil end end)
+  end)
+end
+
 --- ClaudeDictation:bindHotkeys(mapping)
 --- Method
 --- Bind an extra chord hotkey, e.g.
@@ -304,6 +338,10 @@ function obj:bindHotkeys(mapping)
   local spec = mapping and mapping.toggle
   if not spec then return self end
   self._hotkey = hs.hotkey.new(spec[1], spec[2], function()
+    local keyText = "🎙 "
+    for _, m in ipairs(spec[1]) do keyText = keyText .. (MOD_SYMBOLS[m] or m) end
+    keyText = keyText .. spec[2]:upper()
+    self:_flashKey(keyText)
     whenModifiersReleased(function() self:toggle() end)
   end)
   if self._running and frontIsClaude(self) then self._hotkey:enable() end
@@ -339,7 +377,7 @@ function obj:start()
         local now = hs.timer.secondsSinceEpoch()
         if now - lastFire > 0.35 then -- one press of the dictation key arrives as two keyDowns
           lastFire = now
-          hs.timer.doAfter(0, function() self:toggle() end)
+          hs.timer.doAfter(0, function() self:_flashKey("🎙 F5"); self:toggle() end)
         end
       end
       return true -- swallow, so macOS's own dictation doesn't also pop up
