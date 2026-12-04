@@ -2,6 +2,8 @@
 
 **One key to start and stop dictation in the Claude desktop app on macOS.**
 
+![Press F5, speak, press F5 again: the text lands in Claude's prompt box](docs/demo.gif)
+
 The Claude app has built-in dictation (the microphone in the prompt box), but no keyboard shortcut for it. This [Hammerspoon](https://www.hammerspoon.org/) Spoon adds one:
 
 - **Press F5** (the 🎙 dictation key on Apple keyboards) → same as clicking the microphone. Press again to stop.
