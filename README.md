@@ -19,7 +19,7 @@ The Claude app has built-in dictation (the microphone in the prompt box), but no
 2. Give it Accessibility permission: **System Settings → Privacy & Security → Accessibility → Hammerspoon on**.
 3. Put `ClaudeDictation.spoon` in `~/.hammerspoon/Spoons/`:
    ```bash
-   git clone https://github.com/<you>/claude-dictation-hotkey.git
+   git clone https://github.com/moloso666/claude-dictation-hotkey.git
    mkdir -p ~/.hammerspoon/Spoons
    ln -s "$PWD/claude-dictation-hotkey/ClaudeDictation.spoon" ~/.hammerspoon/Spoons/
    ```

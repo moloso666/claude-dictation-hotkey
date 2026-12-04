@@ -13,7 +13,7 @@
 ---
 --- Unofficial; not affiliated with Anthropic.
 ---
---- Download: https://github.com/<you>/claude-dictation-hotkey
+--- Download: https://github.com/moloso666/claude-dictation-hotkey
 
 local obj = {}
 obj.__index = obj
@@ -21,7 +21,7 @@ obj.__index = obj
 obj.name = "ClaudeDictation"
 obj.version = "0.1.0"
 obj.author = "Yue L"
-obj.homepage = "https://github.com/<you>/claude-dictation-hotkey"
+obj.homepage = "https://github.com/moloso666/claude-dictation-hotkey"
 obj.license = "MIT - https://opensource.org/licenses/MIT"
 
 --- ClaudeDictation.bundleID
