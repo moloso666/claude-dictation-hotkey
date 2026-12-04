@@ -59,8 +59,10 @@ obj.f5KeyCodes = { [176] = true, [96] = true }
 
 --- ClaudeDictation.language
 --- Variable
---- "en" or "zh" for alert messages.
-obj.language = "en"
+--- Alert language: "en", "zh", or nil (default) to follow the first
+--- language in macOS System Settings → General → Language & Region.
+--- Any system language without a translation falls back to English.
+obj.language = nil
 
 --- ClaudeDictation.logFile
 --- Variable
@@ -106,8 +108,16 @@ local MESSAGES = {
 
 local ax = hs.axuielement
 
+function obj:_lang()
+  if self.language then return self.language end
+  local ok, langs = pcall(hs.host.locale.preferredLanguages)
+  local first = (ok and langs and langs[1] or "en"):lower()
+  local code = first:match("^(%a+)") or "en"
+  return MESSAGES[code] and code or "en"
+end
+
 function obj:_t(key)
-  local m = MESSAGES[self.language] or MESSAGES.en
+  local m = MESSAGES[self:_lang()] or MESSAGES.en
   return m[key] or MESSAGES.en[key] or key
 end
 

@@ -7,7 +7,7 @@ The Claude app has built-in dictation (the microphone in the prompt box), but no
 - **Press F5** (the 🎙 dictation key on Apple keyboards) → same as clicking the microphone. Press again to stop.
 - **Only while Claude is in front.** In every other app, F5 and any extra hotkey keep their normal behaviour.
 - **Never fails silently.** If a Claude update moves or renames the button, you get an on-screen alert and a notification saying so.
-- Optional extra chord hotkey (e.g. ⌃⌥D), English or Chinese messages, everything configurable.
+- Optional extra chord hotkey (e.g. ⌃⌥D). Alerts follow your macOS language (English or Chinese). Everything configurable.
 
 > Unofficial community tool. Not affiliated with or endorsed by Anthropic.
 
@@ -42,7 +42,7 @@ local cd = spoon.ClaudeDictation
 
 cd.useF5 = true                                        -- F5 / dictation key (default true)
 cd:bindHotkeys({ toggle = { { "ctrl", "alt" }, "d" } }) -- extra chord hotkey (optional)
-cd.language = "zh"                                     -- "en" (default) or "zh" alerts
+cd.language = "zh"                                     -- force alert language; default follows macOS
 cd.logFile = nil                                       -- disable the log file
 -- cd.f5KeyCodes = { [97] = true }                     -- use another single key instead (97 = F6)
 
@@ -54,7 +54,7 @@ cd:start()
 | `useF5` | `true` | Use F5 as the toggle key while Claude is frontmost. |
 | `f5KeyCodes` | `{[176]=true,[96]=true}` | Key codes treated as the toggle key. Apple's 🎙 key sends 176; F5 in "standard function keys" mode or on many external keyboards sends 96. |
 | `bindHotkeys{toggle=…}` | none | An additional chord hotkey, active only in Claude. |
-| `language` | `"en"` | Alert language: `"en"` or `"zh"`. |
+| `language` | `nil` (follow macOS) | Alert language. By default it follows the first language in System Settings → General → Language & Region: Chinese shows Chinese alerts, anything else English. Set `"en"` or `"zh"` to force one. |
 | `labels` | see source | Accessibility labels that identify the microphone. Edit if Claude renames it. |
 | `logFile` | `~/.hammerspoon/claude_dictation.log` | Log path, or `nil`. |
 | `verifyDelay` | `1.5` | Seconds before checking that the microphone actually toggled. |
@@ -93,9 +93,9 @@ Claude 自带听写（输入框里的麦克风），但没有快捷键。这个 
 - **按 F5**（苹果键盘上带 🎙 的听写键）= 用鼠标点麦克风，再按一次停止。
 - **只在 Claude 在前台时生效**，其他 app 里 F5 照旧是系统听写。
 - **不会静默失败**：Claude 更新后找不到按钮或按了没反应，会弹提示。
-- 可以加一个组合键（比如 ⌃⌥D），提示语言可选中文。
+- 可以加一个组合键（比如 ⌃⌥D），提示语言跟随系统语言。
 
-安装：按上面 Install 1–5 步做；想要中文提示，在 `:start()` 前加 `spoon.ClaudeDictation.language = "zh"`。
+安装：按上面 Install 1–5 步做。提示语言默认跟随系统（系统设置 → 通用 → 语言与地区里排第一的语言）：中文显示中文提示，其他显示英文。想固定中文，在 `:start()` 前加 `spoon.ClaudeDictation.language = "zh"`。
 
 Claude 回复时麦克风会被 Stop 按钮替换，这时按键只会提示「麦克风按钮暂时隐藏」。Claude 界面不是英文时，标签会不同：在 Hammerspoon Console 运行 `spoon.ClaudeDictation:dump()` 找到麦克风的标签，加进 `labels`。
 
