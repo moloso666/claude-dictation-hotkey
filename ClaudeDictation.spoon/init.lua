@@ -4,6 +4,7 @@
 ---
 --- Pressing the hotkey does exactly what clicking the microphone in Claude's
 --- prompt box does: first press starts dictation, second press stops it.
+--- Works in both the Chat and Code tabs.
 ---
 --- * Only active while Claude is the frontmost app; everywhere else the key
 ---   passes through untouched (F5 keeps its normal macOS behaviour).
@@ -19,7 +20,7 @@ local obj = {}
 obj.__index = obj
 
 obj.name = "ClaudeDictation"
-obj.version = "0.1.0"
+obj.version = "0.2.0"
 obj.author = "Yue L"
 obj.homepage = "https://github.com/moloso666/claude-dictation-hotkey"
 obj.license = "MIT - https://opensource.org/licenses/MIT"
@@ -29,20 +30,28 @@ obj.license = "MIT - https://opensource.org/licenses/MIT"
 --- Bundle ID of the Claude desktop app.
 obj.bundleID = "com.anthropic.claudefordesktop"
 
---- ClaudeDictation.labels
+--- ClaudeDictation.targets
 --- Variable
---- Lower-case substrings matched against the accessibility label of the
---- microphone control. Checked in order. If a Claude update renames the
---- button, run `spoon.ClaudeDictation:dump()` in the Hammerspoon Console
---- and add the new label here.
-obj.labels = { "press and hold to record", "stop dictation", "dictat", "record", "microphone", "voice" }
-
---- ClaudeDictation.roles
---- Variable
---- Accessibility roles the microphone control may have. It is an AXCheckBox
---- today. Don't add AXButton casually: buttons in the chat transcript can
---- contain words like "dictation" and would be pressed instead.
-obj.roles = { AXCheckBox = true }
+--- The controls that start / stop dictation, tried in order. Each entry has an
+--- accessibility `role`, and either `exact` (the whole label, lower-case) or
+--- `contains` (a lower-case substring). Current Claude UI (Dec 2026):
+---
+--- * Code tab: a checkbox "Press and hold to record", "Stop dictation" while recording.
+--- * Chat tab: a "Dictate" button; while recording it is replaced by
+---   "Cancel dictation" and "Finish dictation" (we press Finish, which keeps the text).
+---
+--- Buttons must match exactly: transcript buttons can contain words like
+--- "dictation", and the Chat composer has a separate "Use voice mode" button.
+--- If a Claude update renames a control, run `spoon.ClaudeDictation:dump()` in
+--- the Hammerspoon Console and add the new label here.
+obj.targets = {
+  { role = "AXCheckBox", contains = "press and hold to record" }, -- Code, idle
+  { role = "AXCheckBox", contains = "stop dictation" },           -- Code, recording
+  { role = "AXButton",   exact = "dictate" },                     -- Chat, idle
+  { role = "AXButton",   exact = "finish dictation" },            -- Chat, recording
+  { role = "AXCheckBox", contains = "dictat" },                   -- fallbacks for small wording changes
+  { role = "AXCheckBox", contains = "record" },
+}
 
 --- ClaudeDictation.useF5
 --- Variable
@@ -85,7 +94,7 @@ local MESSAGES = {
     busy = "Claude is busy; the microphone is hidden",
     busyd = "Wait for the reply to finish (or press Stop), then try again",
     notFound = "Couldn't find Claude's microphone button",
-    notFoundd = "A Claude update may have changed the UI. Run spoon.ClaudeDictation:dump() in the Hammerspoon Console and add the new label to ClaudeDictation.labels",
+    notFoundd = "A Claude update may have changed the UI. Run spoon.ClaudeDictation:dump() in the Hammerspoon Console and add the new label to ClaudeDictation.targets",
     pressFail = "Clicking the microphone failed",
     noFlip = "Pressed the microphone but nothing changed",
     noFlipd = "A Claude update may have changed how the button works; try clicking it with the mouse",
@@ -99,7 +108,7 @@ local MESSAGES = {
     busy = "Claude 正在运行，麦克风按钮暂时隐藏",
     busyd = "等这一轮结束或先点 Stop 再按",
     notFound = "找不到 Claude 的麦克风按钮",
-    notFoundd = "可能 Claude 更新后改了界面或文案。Hammerspoon Console 运行 spoon.ClaudeDictation:dump() 看按钮列表，把新标签加进 ClaudeDictation.labels",
+    notFoundd = "可能 Claude 更新后改了界面或文案。Hammerspoon Console 运行 spoon.ClaudeDictation:dump() 看按钮列表，把新标签加进 ClaudeDictation.targets",
     pressFail = "点麦克风按钮失败",
     noFlip = "按了麦克风但状态没变",
     noFlipd = "可能 Claude 更新后改了按钮行为；用鼠标点一次确认是否还正常",
@@ -142,24 +151,32 @@ local function label(e)
 end
 
 function obj:_matches(e)
-  if not self.roles[e:attributeValue("AXRole") or ""] then return false end
+  local role = e:attributeValue("AXRole") or ""
   local l = label(e):lower()
   if l == "" then return false end
-  for _, p in ipairs(self.labels) do
-    if l:find(p, 1, true) then return true end
+  for _, t in ipairs(self.targets) do
+    if t.role == role and ((t.exact and l == t.exact) or (t.contains and l:find(t.contains, 1, true))) then
+      return true
+    end
   end
   return false
 end
 
--- Depth-first search for the microphone. Also notes whether a "Stop" button
--- exists: while Claude is replying, Stop replaces the microphone.
+-- While Claude is replying, a Stop button replaces the microphone.
+local function isStopButton(e)
+  if e:attributeValue("AXRole") ~= "AXButton" then return false end
+  local l = label(e):lower()
+  return l == "stop" or l == "stop response" or l == "stop generating"
+end
+
+-- Depth-first search for the dictation control; also notes whether Claude is busy.
 function obj:_search(root)
   local busy, visited = false, 0
   local function walk(e, depth)
     if depth > 70 or visited > 20000 then return nil end
     visited = visited + 1
     if self:_matches(e) then return e end
-    if e:attributeValue("AXRole") == "AXButton" and label(e) == "Stop" then busy = true end
+    if isStopButton(e) then busy = true end
     for _, c in ipairs(e:attributeValue("AXChildren") or {}) do
       local r = walk(c, depth + 1)
       if r then return r end
@@ -189,9 +206,10 @@ function obj:_find(app)
   return btn, busy, visited
 end
 
-local function isOn(btn)
-  local v = btn:attributeValue("AXValue")
-  return v == 1 or v == true
+-- Label + value: changes when dictation starts or stops, in both Code
+-- (checkbox value and label flip) and Chat (Dictate -> Finish dictation).
+local function signature(e)
+  return label(e):lower() .. "|" .. tostring(e:attributeValue("AXValue"))
 end
 
 --- ClaudeDictation:toggle()
@@ -215,17 +233,18 @@ function obj:toggle()
     return self:_warn("notFound", "notFoundd")
   end
 
-  local before = isOn(btn)
-  self:_log("press \"" .. label(btn) .. "\" (was " .. (before and "on" or "off") .. ")")
+  local before = signature(btn)
+  self:_log("press \"" .. label(btn) .. "\"")
   local ok, ret = pcall(function() return btn:performAction("AXPress") end)
   if not ok or not ret then
     self._cached = nil
     return self:_warn("pressFail", nil, tostring(ret))
   end
-  -- Verify the state actually flipped, so a broken update never fails silently.
+  -- Verify the state actually changed, so a broken update never fails silently.
   hs.timer.doAfter(self.verifyDelay, function()
-    if not btn:isValid() then return end -- re-rendered; can't verify, not an error
-    if isOn(btn) == before then
+    self._cached = nil
+    local now = self:_find(app)
+    if now and signature(now) == before then
       self._cached = nil
       self:_warn("noFlip", "noFlipd")
     end
